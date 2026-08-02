@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>El Laberinto de Nuestro Amor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/canvas-confetti/1.9.2/confetti.browser.min.js"></script>
+<style>
+  /* ============ TOKENS ============ */
+  :root{
+    --plum-deep:#22081a;
+    --plum:#33101f;
+    --panel:#3d1424;
+    --rose:#e8577f;
+    --rose-soft:#ff8fa8;
+    --gold:#f0c36d;
+    --blush:#ffe1ea;
+    --cream:#fdf3ef;
+    --muted:#c99aa8;
+    --wall:#7a2f45;
+    --shadow: 0 20px 60px rgba(0,0,0,.45);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(232,87,127,.18), transparent 45%),
+      radial-gradient(circle at 85% 90%, rgba(240,195,109,.12), transparent 40%),
+      linear-gradient(160deg, var(--plum-deep), var(--plum) 60%, #26091b 100%);
+    color:var(--cream);
+    font-family:'Nunito Sans', sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:clamp(12px, 4vw, 24px) clamp(10px, 3vw, 14px);
+    overflow-x:hidden;
+  }
+
+  .stage{
+    width:100%;
+    max-width:560px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:clamp(8px, 2vw, 14px);
+  }
+
+  /* ============ HEADER ============ */
+  .eyebrow{
+    font-family:'Dancing Script', cursive;
+    font-size:clamp(1.2rem, 4.5vw, 1.5rem);
+    color:var(--rose-soft);
+    letter-spacing:.5px;
+  }
+  h1{
+    font-family:'Playfair Display', serif;
+    font-style:italic;
+    font-weight:700;
+    font-size:clamp(1.5rem, 6vw, 2.1rem);
+    margin:2px 0 4px;
+    text-align:center;
+    color:var(--cream);
+    text-shadow:0 2px 20px rgba(232,87,127,.35);
+    padding:0 6px;
+  }
+  .subtitle{
+    font-size:clamp(.82rem, 3vw, .95rem);
+    color:var(--muted);
+    text-align:center;
+    max-width:420px;
+    line-height:1.5;
+    padding:0 6px;
+  }
+
+  .counter{
+    margin-top:6px;
+    display:flex;
+    gap:clamp(6px, 2.5vw, 10px);
+    background:rgba(0,0,0,.2);
+    border:1px solid rgba(240,195,109,.25);
+    border-radius:14px;
+    padding:10px clamp(10px, 3vw, 16px);
+    font-family:'Playfair Display', serif;
+  }
+  .counter .num{font-size:clamp(1.05rem, 4vw, 1.3rem); color:var(--gold); font-weight:700; text-align:center;}
+  .counter .lbl{font-size:.6rem; text-transform:uppercase; letter-spacing:1px; color:var(--muted); text-align:center; margin-top:2px;}
+  .counter .unit{display:flex; flex-direction:column; align-items:center; min-width:38px;}
+
+  /* ============ HEARTS PROGRESS ============ */
+  .progress-row{display:flex; gap:9px; align-items:center; margin-top:2px;}
+  .progress-row .heart-icon{
+    width:22px; height:22px; opacity:.28; transition:transform .35s, opacity .35s, filter .35s;
+    filter:none;
+  }
+  .progress-row .heart-icon.filled{opacity:1; transform:scale(1.15); filter:drop-shadow(0 0 6px rgba(240,195,109,.7));}
+
+  /* ============ MAZE CARD ============ */
+  .card{
+    width:100%;
+    background:linear-gradient(180deg, var(--panel), #2c0e1c);
+    border:1px solid rgba(240,195,109,.18);
+    border-radius:22px;
+    box-shadow:var(--shadow);
+    padding:clamp(10px, 3.5vw, 16px);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:12px;
+  }
+
+  .hint{font-size:clamp(.68rem, 2.6vw, .78rem); color:var(--muted); text-align:center; padding:0 4px;}
+
+  #mazeWrap{
+    display:flex;
+    justify-content:center;
+    width:100%;
+    max-width:100%;
+    overflow:hidden;
+  }
+  #maze{
+    display:grid;
+    background:rgba(0,0,0,.18);
+    border-radius:10px;
+    touch-action:none;
+    box-shadow: inset 0 0 30px rgba(0,0,0,.4);
+  }
+  .cell{
+    position:relative;
+    border-top:2px solid transparent;
+    border-left:2px solid transparent;
+    border-right:2px solid transparent;
+    border-bottom:2px solid transparent;
+  }
+  .cell.wall-top{border-top-color:var(--wall);}
+  .cell.wall-left{border-left-color:var(--wall);}
+  .cell.wall-right{border-right-color:var(--wall);}
+  .cell.wall-bottom{border-bottom-color:var(--wall);}
+
+  .cell .dot{
+    position:absolute; inset:0; margin:auto;
+    width:6px; height:6px; border-radius:50%;
+    background:rgba(240,195,109,.15);
+  }
+
+  .cell .heart-token{
+    position:absolute; inset:0; margin:auto;
+    width:60%; height:60%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1rem;
+    animation:pulse 1.6s ease-in-out infinite;
+    filter:drop-shadow(0 0 6px rgba(232,87,127,.7));
+  }
+  @keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.2);}}
+
+  .cell.start .mark, .cell.goal .mark{
+    position:absolute; inset:0; margin:auto;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.05rem;
+  }
+  .cell.goal .mark{filter:drop-shadow(0 0 8px rgba(240,195,109,.8));}
+
+  #player{
+    position:absolute;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1rem;
+    transition: left .16s ease, top .16s ease;
+    z-index:5;
+    filter:drop-shadow(0 2px 6px rgba(0,0,0,.5));
+  }
+
+  /* ============ CONTROLS ============ */
+  .controls{
+    display:grid;
+    grid-template-columns:repeat(3, clamp(42px, 12vw, 54px));
+    grid-template-rows:repeat(3, clamp(42px, 12vw, 54px));
+    gap:6px;
+    margin-top:2px;
+  }
+  .ctl-btn{
+    background:rgba(240,195,109,.1);
+    border:1px solid rgba(240,195,109,.3);
+    color:var(--gold);
+    border-radius:12px;
+    font-size:clamp(1rem, 4vw, 1.2rem);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    -webkit-tap-highlight-color: transparent;
+    user-select:none;
+    transition:background .15s, transform .1s;
+  }
+  .ctl-btn:active{background:rgba(240,195,109,.28); transform:scale(.94);}
+  .ctl-up{grid-column:2; grid-row:1;}
+  .ctl-left{grid-column:1; grid-row:2;}
+  .ctl-right{grid-column:3; grid-row:2;}
+  .ctl-down{grid-column:2; grid-row:3;}
+
+  .footer-note{font-size:.72rem; color:var(--muted); text-align:center; margin-top:2px;}
+
+  /* ============ MODAL: heart message ============ */
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(15,3,10,.72);
+    display:none; align-items:center; justify-content:center; z-index:50; padding:20px;
+    backdrop-filter:blur(3px);
+  }
+  .modal-backdrop.show{display:flex;}
+  .modal-box{
+    background:linear-gradient(180deg, #3d1424, #2a0d1a);
+    border:1px solid rgba(240,195,109,.3);
+    border-radius:20px;
+    padding:28px 24px;
+    max-width:360px;
+    text-align:center;
+    box-shadow:var(--shadow);
+    animation:pop .35s ease;
+  }
+  @keyframes pop{from{transform:scale(.85); opacity:0;} to{transform:scale(1); opacity:1;}}
+  .modal-box .yr{
+    font-family:'Dancing Script', cursive;
+    font-size:1.6rem;
+    color:var(--rose-soft);
+  }
+  .modal-box p{font-family:'Playfair Display', serif; font-style:italic; font-size:1.05rem; line-height:1.55; margin:10px 0 18px;}
+  .modal-box button{
+    background:var(--rose);
+    color:#fff; border:none; border-radius:30px;
+    padding:10px 26px; font-size:.85rem; font-weight:700;
+    cursor:pointer; letter-spacing:.3px;
+  }
+
+  /* ---- photo slot (used in heart modal + finale) ---- */
+  .photo-slot{
+    position:relative;
+    width:100%;
+    aspect-ratio:4/3;
+    border-radius:14px;
+    overflow:hidden;
+    margin:2px 0 14px;
+    background:rgba(0,0,0,.25);
+    border:1.5px dashed rgba(240,195,109,.45);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .photo-slot .photo-bg{
+    position:absolute; inset:0;
+    background-size:cover;
+    background-position:center;
+    filter:blur(18px) brightness(.55) saturate(1.15);
+    transform:scale(1.2);
+    opacity:0;
+    transition:opacity .3s;
+  }
+  .photo-slot img{
+    position:relative; z-index:1;
+    width:100%; height:100%; object-fit:contain; display:none;
+  }
+  .photo-slot .placeholder-label{
+    position:relative; z-index:2;
+    color:var(--muted);
+    font-size:.72rem;
+    text-align:center;
+    padding:10px;
+    line-height:1.4;
+  }
+  .photo-slot.has-img{border-style:solid; border-color:rgba(240,195,109,.25);}
+  .photo-slot.has-img .photo-bg{opacity:1;}
+  .photo-slot.has-img img{display:block;}
+  .photo-slot.has-img .placeholder-label{display:none;}
+
+  /* ============ FINALE OVERLAY ============ */
+  .finale{
+    position:fixed; inset:0; z-index:60;
+    display:none; align-items:center; justify-content:center;
+    background:
+      radial-gradient(circle at 50% 20%, rgba(232,87,127,.25), transparent 55%),
+      linear-gradient(180deg, rgba(20,4,13,.97), rgba(34,8,26,.99));
+    padding:20px;
+  }
+  .finale.show{display:flex;}
+  .finale-box{
+    max-width:440px;
+    text-align:center;
+    animation:pop .5s ease;
+  }
+  .finale-box .eyebrow{margin-bottom:6px;}
+  .finale-box h2{
+    font-family:'Playfair Display', serif; font-style:italic; font-weight:700;
+    font-size:1.9rem; margin:0 0 14px; color:var(--cream);
+  }
+  .finale-box p{
+    font-size:1rem; line-height:1.7; color:var(--blush); margin-bottom:22px;
+  }
+  .finale-box .signature{
+    font-family:'Dancing Script', cursive;
+    font-size:1.7rem; color:var(--gold);
+  }
+  .replay-btn{
+    margin-top:18px;
+    background:transparent;
+    border:1px solid rgba(240,195,109,.5);
+    color:var(--gold);
+    padding:9px 22px;
+    border-radius:30px;
+    font-size:.8rem;
+    cursor:pointer;
+  }
+
+  .locked-toast{
+    position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(0);
+    background:rgba(0,0,0,.75); color:var(--blush);
+    padding:10px 18px; border-radius:30px; font-size:.82rem;
+    border:1px solid rgba(240,195,109,.3);
+    z-index:70; opacity:0; transition:opacity .3s, transform .3s;
+    pointer-events:none;
+  }
+  .locked-toast.show{opacity:1; transform:translateX(-50%) translateY(-8px);}
+
+  @media (min-width:700px){
+    .stage{max-width:600px;}
+    .card{padding:22px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="eyebrow">para ti</div>
+  <h1>El Laberinto de Nuestro Amor</h1>
+  <div class="subtitle">Encuentra los 5 corazones escondidos en el camino — uno por cada año — y llega hasta la puerta final.</div>
+
+  <div class="counter" id="counterBox">
+    <div class="unit"><div class="num" id="cYears">5</div><div class="lbl">años</div></div>
+    <div class="unit"><div class="num" id="cMonths">2</div><div class="lbl">meses</div></div>
+    <div class="unit"><div class="num" id="cDays">0</div><div class="lbl">días</div></div>
+  </div>
+
+  <div class="progress-row" id="progressRow"></div>
+
+  <div class="card">
+    <div class="hint">Usa las flechas del teclado, desliza el dedo, o los botones de abajo ✨</div>
+    <div id="mazeWrap"><div id="maze"></div></div>
+    <div class="controls">
+      <div class="ctl-btn ctl-up" data-dir="up">▲</div>
+      <div class="ctl-btn ctl-left" data-dir="left">◀</div>
+      <div class="ctl-btn ctl-right" data-dir="right">▶</div>
+      <div class="ctl-btn ctl-down" data-dir="down">▼</div>
+    </div>
+    <div class="footer-note">La puerta 💌 se abre cuando reúnas los 5 corazones</div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal-box">
+    <div class="yr" id="modalYr">Año 1</div>
+    <div class="photo-slot" id="modalPhoto">
+      <div class="photo-bg" id="modalPhotoBg"></div>
+      <img id="modalImg" src="" alt="">
+      <span class="placeholder-label">📷 Aquí va una foto de este año</span>
+    </div>
+    <p id="modalMsg"></p>
+    <button id="modalClose">Seguir caminando</button>
+  </div>
+</div>
+
+<div class="finale" id="finale">
+  <div class="finale-box">
+    <div class="eyebrow">al final del camino</div>
+    <h2>5 años y 2 meses… y sigo eligiéndote</h2>
+    <div class="photo-slot" id="finalePhoto">
+      <div class="photo-bg" id="finalePhotoBg"></div>
+      <img id="finaleImg" src="" alt="">
+      <span class="placeholder-label">📷 Aquí va tu foto favorita de los dos</span>
+    </div>
+    <p id="finaleMsg">
+      Recorrimos rutas que no sabíamos a dónde llevaban, nos perdimos un par de veces y aun así
+      siempre encontramos el camino de vuelta el uno al otro. Hoy, como cada día desde hace 5 años
+      y 2 meses, quiero decirte que contigo cada laberinto vale la pena, porque siempre lleva al mismo
+      lugar: tu corazón. Feliz aniversario, mi amor. Te amo.
+    </p>
+    <div class="signature">con todo mi amor 💕</div>
+    <button class="replay-btn" id="replayBtn">Recorrer de nuevo</button>
+  </div>
+</div>
+
+<div class="locked-toast" id="lockedToast">Aún faltan corazones por recoger 💛</div>
+
+<script>
+(function(){
+  /* ================= CUSTOMIZATION ZONE =================
+     Edita aquí para personalizar: fecha de inicio, mensajes por año
+     y el mensaje final. */
+  const START_DATE = '2021-06-01'; // ajusta si conoces la fecha exacta
+
+  // Para agregar una foto: sube la imagen a la misma carpeta que este HTML
+  // (o una subcarpeta, ej. "fotos/") y escribe la ruta en "img".
+  // Si dejas img: "" se muestra un espacio con marco punteado en su lugar.
+  const YEAR_MESSAGES = [
+    { text: "Después de todo lo que vivimos, por fin podía verte recuperándote. Verte fuerte otra vez fue uno de los momentos que más tranquilidad me dio. En ese instante confirmé, una vez más, lo mucho que te amo y lo orgulloso que estoy de ti.", img: "F1.jpeg" },
+    { text: "Este logro lleva mi nombre, pero también es tuyo. Gracias por estar a mi lado, por creer en mí incluso cuando yo dudaba y por impulsarme siempre a seguir creciendo. Sin ti, muchas cosas habrían sido más difíciles.", img: "f2.jpeg" },
+    { text: "Ahí ya éramos una familia. Ver a nuestras dos chicas juntas era todo lo que necesitaba para sentirme el hombre más afortunado del mundo.", img: "f3.jpeg" },
+    { text: "Mientras tú descansabas, yo solo podía mirarte. Sabía lo cansada que estabas y, aun así, seguías dando todo por nuestra hija. En ese momento solo pensé en lo afortunado que soy de tenerte en mi vida.", img: "f4.jpeg" },
+    { text: "Esta foto resume el sueño que siempre quise vivir: una familia unida, llena de amor y con muchos recuerdos que todavía nos faltan por crear.", img: "f5.jpeg" }
+  ];
+  const FINALE_IMG = "f6.jpeg"; // ej: "fotos/nosotros.jpg"
+  /* ========================================================= */
+
+  // ---- Live counter ----
+  function updateCounter(){
+    const start = new Date(START_DATE + 'T00:00:00');
+    const now = new Date();
+    let years = now.getFullYear() - start.getFullYear();
+    let months = now.getMonth() - start.getMonth();
+    let days = now.getDate() - start.getDate();
+    if(days < 0){
+      months -= 1;
+      const prevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+      days += prevMonth.getDate();
+    }
+    if(months < 0){ years -= 1; months += 12; }
+    document.getElementById('cYears').textContent = years;
+    document.getElementById('cMonths').textContent = months;
+    document.getElementById('cDays').textContent = days;
+  }
+  updateCounter();
+
+  // ---- Hearts progress UI ----
+  const heartSVG = `<svg viewBox="0 0 32 29" class="heart-icon" xmlns="http://www.w3.org/2000/svg"><path d="M16 29 2.6 16.4C-1.6 12.4.4 5 6.6 3.1c3.4-1 7 .3 9.4 3 2.4-2.7 6-4 9.4-3C31.6 5 33.6 12.4 29.4 16.4Z" fill="#f0c36d"/></svg>`;
+  const progressRow = document.getElementById('progressRow');
+  for(let i=0;i<5;i++){
+    const d = document.createElement('div');
+    d.innerHTML = heartSVG;
+    d.classList.add('progress-heart');
+    d.dataset.idx = i;
+    d.style.display = 'inline-flex';
+    d.firstElementChild.classList.add('pi'+i);
+    progressRow.appendChild(d);
+  }
+  function markCollected(i){
+    document.querySelectorAll('.progress-heart')[i].firstElementChild.classList.add('filled');
+  }
+
+  // ================= MAZE GENERATION =================
+  const COLS = 8, ROWS = 8;
+  // cell: {top,right,bottom,left} true = wall present
+  let grid = [];
+  for(let r=0;r<ROWS;r++){
+    let row=[];
+    for(let c=0;c<COLS;c++){
+      row.push({top:true,right:true,bottom:true,left:true,visited:false});
+    }
+    grid.push(row);
+  }
+
+  function carve(r,c){
+    grid[r][c].visited = true;
+    const dirs = [
+      {dr:-1,dc:0,wall:'top',opp:'bottom'},
+      {dr:1,dc:0,wall:'bottom',opp:'top'},
+      {dr:0,dc:-1,wall:'left',opp:'right'},
+      {dr:0,dc:1,wall:'right',opp:'left'}
+    ];
+    // shuffle
+    for(let i=dirs.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [dirs[i],dirs[j]]=[dirs[j],dirs[i]];
+    }
+    for(const d of dirs){
+      const nr=r+d.dr, nc=c+d.dc;
+      if(nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&!grid[nr][nc].visited){
+        grid[r][c][d.wall]=false;
+        grid[nr][nc][d.opp]=false;
+        carve(nr,nc);
+      }
+    }
+  }
+  carve(0,0);
+
+  // BFS to find solution path from start to goal
+  const start = {r:0,c:0};
+  const goal = {r:ROWS-1,c:COLS-1};
+  function neighbors(r,c){
+    const cell = grid[r][c];
+    const res=[];
+    if(!cell.top) res.push({r:r-1,c:c});
+    if(!cell.bottom) res.push({r:r+1,c:c});
+    if(!cell.left) res.push({r:r,c:c-1});
+    if(!cell.right) res.push({r:r,c:c+1});
+    return res;
+  }
+  function bfsPath(s,g){
+    const key = (r,c)=>r+'_'+c;
+    const visited = new Set([key(s.r,s.c)]);
+    const prev = {};
+    const q=[s];
+    while(q.length){
+      const cur = q.shift();
+      if(cur.r===g.r && cur.c===g.c) break;
+      for(const n of neighbors(cur.r,cur.c)){
+        const k = key(n.r,n.c);
+        if(!visited.has(k)){
+          visited.add(k);
+          prev[k]=cur;
+          q.push(n);
+        }
+      }
+    }
+    const path=[];
+    let cur = g;
+    while(!(cur.r===s.r && cur.c===s.c)){
+      path.push(cur);
+      const k = key(cur.r,cur.c);
+      cur = prev[k];
+      if(!cur) break;
+    }
+    path.push(s);
+    path.reverse();
+    return path;
+  }
+  const solutionPath = bfsPath(start,goal);
+
+  // pick 5 heart positions spread across the solution path (excluding endpoints)
+  const heartCells = [];
+  const usableRange = solutionPath.slice(1, -1);
+  const n = 5;
+  for(let i=1;i<=n;i++){
+    const idx = Math.floor(i * usableRange.length / (n+1));
+    const cell = usableRange[Math.min(idx, usableRange.length-1)];
+    heartCells.push(cell);
+  }
+
+  // ================= RENDER MAZE =================
+  const mazeEl = document.getElementById('maze');
+  mazeEl.style.position = 'relative';
+  let cellSize = 40; // recalculated by applySizing()
+
+  const collectedMap = {}; // "r_c" -> true
+
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const cell = grid[r][c];
+      const div = document.createElement('div');
+      div.classList.add('cell');
+      if(cell.top) div.classList.add('wall-top');
+      if(cell.right) div.classList.add('wall-right');
+      if(cell.bottom) div.classList.add('wall-bottom');
+      if(cell.left) div.classList.add('wall-left');
+
+      if(r===start.r && c===start.c){
+        div.classList.add('start');
+        div.innerHTML = '<div class="mark">💘</div>';
+      } else if(r===goal.r && c===goal.c){
+        div.classList.add('goal');
+        div.innerHTML = '<div class="mark">💌</div>';
+      } else {
+        const isHeart = heartCells.some(h=>h.r===r && h.c===c);
+        if(isHeart){
+          div.innerHTML = '<div class="heart-token">💗</div>';
+          div.dataset.heart = '1';
+        } else {
+          div.innerHTML = '<div class="dot"></div>';
+        }
+      }
+      div.dataset.r = r;
+      div.dataset.c = c;
+      mazeEl.appendChild(div);
+    }
+  }
+
+  const player = document.createElement('div');
+  player.id = 'player';
+  player.textContent = '🐻'; // osita
+  mazeEl.appendChild(player);
+
+  let pos = {r:start.r, c:start.c};
+  let collectedCount = 0;
+
+  function renderPlayer(){
+    player.style.left = (pos.c * cellSize) + 'px';
+    player.style.top = (pos.r * cellSize) + 'px';
+  }
+
+  // ---- responsive sizing: works across phones, tablets, desktop, rotation ----
+  const allCells = () => mazeEl.querySelectorAll('.cell');
+  function applySizing(){
+    const wrap = document.getElementById('mazeWrap');
+    const availW = wrap.clientWidth || (window.innerWidth - 60);
+    const availH = window.innerHeight * 0.46;
+    let size = Math.floor(Math.min(availW / COLS, availH / ROWS));
+    size = Math.max(26, Math.min(52, size));
+    cellSize = size;
+
+    mazeEl.style.gridTemplateColumns = `repeat(${COLS}, ${cellSize}px)`;
+    mazeEl.style.gridTemplateRows = `repeat(${ROWS}, ${cellSize}px)`;
+
+    allCells().forEach(c=>{
+      c.style.width = cellSize+'px';
+      c.style.height = cellSize+'px';
+    });
+    player.style.width = cellSize+'px';
+    player.style.height = cellSize+'px';
+    player.style.fontSize = Math.max(14, Math.floor(cellSize*0.62))+'px';
+
+    allCells().forEach(c=>{
+      const markEl = c.querySelector('.mark, .heart-token');
+      if(markEl) markEl.style.fontSize = Math.max(12, Math.floor(cellSize*0.52))+'px';
+    });
+
+    renderPlayer();
+  }
+
+  applySizing();
+
+  let resizeTimer;
+  window.addEventListener('resize', ()=>{
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(applySizing, 120);
+  });
+  window.addEventListener('orientationchange', ()=> setTimeout(applySizing, 200));
+
+  function cellAt(r,c){
+    return mazeEl.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+  }
+
+  function tryMove(dir){
+    const cell = grid[pos.r][pos.c];
+    let nr = pos.r, nc = pos.c;
+    if(dir==='up' && !cell.top) nr -= 1;
+    else if(dir==='down' && !cell.bottom) nr += 1;
+    else if(dir==='left' && !cell.left) nc -= 1;
+    else if(dir==='right' && !cell.right) nc += 1;
+    else return;
+
+    pos = {r:nr, c:nc};
+    renderPlayer();
+    checkCell();
+  }
+
+  function checkCell(){
+    const key = pos.r+'_'+pos.c;
+    const cellDiv = cellAt(pos.r,pos.c);
+
+    if(cellDiv.dataset.heart==='1' && !collectedMap[key]){
+      collectedMap[key] = true;
+      collectedCount++;
+      cellDiv.querySelector('.heart-token').style.display='none';
+      markCollected(collectedCount-1);
+      showHeartModal(collectedCount);
+    }
+
+    if(pos.r===goal.r && pos.c===goal.c){
+      if(collectedCount >= 5){
+        setTimeout(showFinale, 150);
+      } else {
+        showLockedToast();
+      }
+    }
+  }
+
+  // ---- heart modal ----
+  const modalBackdrop = document.getElementById('modalBackdrop');
+  const modalYr = document.getElementById('modalYr');
+  const modalMsg = document.getElementById('modalMsg');
+  document.getElementById('modalClose').addEventListener('click', ()=>{
+    modalBackdrop.classList.remove('show');
+  });
+  const modalPhoto = document.getElementById('modalPhoto');
+  const modalImg = document.getElementById('modalImg');
+  const modalPhotoBg = document.getElementById('modalPhotoBg');
+  function showHeartModal(count){
+    const data = YEAR_MESSAGES[count-1] || {text:'', img:''};
+    modalYr.textContent = 'Año ' + count;
+    modalMsg.textContent = data.text;
+    if(data.img){
+      modalImg.src = data.img;
+      modalPhotoBg.style.backgroundImage = `url("${data.img}")`;
+      modalPhoto.classList.add('has-img');
+    } else {
+      modalImg.removeAttribute('src');
+      modalPhotoBg.style.backgroundImage = '';
+      modalPhoto.classList.remove('has-img');
+    }
+    modalBackdrop.classList.add('show');
+  }
+
+  // set finale photo once on load (if provided)
+  (function initFinaleImg(){
+    const finalePhoto = document.getElementById('finalePhoto');
+    const finaleImg = document.getElementById('finaleImg');
+    const finalePhotoBg = document.getElementById('finalePhotoBg');
+    if(FINALE_IMG){
+      finaleImg.src = FINALE_IMG;
+      finalePhotoBg.style.backgroundImage = `url("${FINALE_IMG}")`;
+      finalePhoto.classList.add('has-img');
+    }
+  })();
+
+  // ---- locked toast ----
+  const lockedToast = document.getElementById('lockedToast');
+  let toastTimeout;
+  function showLockedToast(){
+    lockedToast.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(()=>lockedToast.classList.remove('show'), 1800);
+  }
+
+  // ---- finale ----
+  const finale = document.getElementById('finale');
+  function showFinale(){
+    finale.classList.add('show');
+    fireConfetti();
+  }
+  function fireConfetti(){
+    if(typeof confetti !== 'function') return;
+    const colors = ['#e8577f','#f0c36d','#ffe1ea','#ff8fa8'];
+    confetti({particleCount:120, spread:80, origin:{y:0.6}, colors});
+    setTimeout(()=>confetti({particleCount:80, spread:100, origin:{y:0.4}, colors}), 300);
+    setTimeout(()=>confetti({particleCount:80, spread:120, origin:{y:0.3}, colors}), 600);
+  }
+  document.getElementById('replayBtn').addEventListener('click', ()=>{
+    location.reload();
+  });
+
+  // ================= CONTROLS =================
+  document.addEventListener('keydown', (e)=>{
+    const map = {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right', w:'up', s:'down', a:'left', d:'right'};
+    if(map[e.key]){ e.preventDefault(); tryMove(map[e.key]); }
+  });
+
+  document.querySelectorAll('.ctl-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=> tryMove(btn.dataset.dir));
+  });
+
+  // swipe support
+  let touchStart = null;
+  mazeEl.addEventListener('touchstart', (e)=>{
+    touchStart = {x:e.touches[0].clientX, y:e.touches[0].clientY};
+  }, {passive:true});
+  mazeEl.addEventListener('touchend', (e)=>{
+    if(!touchStart) return;
+    const dx = e.changedTouches[0].clientX - touchStart.x;
+    const dy = e.changedTouches[0].clientY - touchStart.y;
+    if(Math.abs(dx) > Math.abs(dy)){
+      if(Math.abs(dx) > 24) tryMove(dx > 0 ? 'right' : 'left');
+    } else {
+      if(Math.abs(dy) > 24) tryMove(dy > 0 ? 'down' : 'up');
+    }
+    touchStart = null;
+  }, {passive:true});
+
+})();
+</script>
+</body>
+</html>
